@@ -1,0 +1,46 @@
+name: course-kittygram
+services:
+  db:
+    image: postgres:13.10
+    env_file: .env
+    volumes:
+    - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+    - static:/backend_static
+    - media:/media
+    command: sh -c 'python manage.py migrate --noinput && python manage.py collectstatic
+      --noinput && gunicorn --bind 0.0.0.0:8000 kittygram_backend.wsgi'
+    image: defridamn/kittygram_backend:latest
+  frontend:
+    command: sh -c 'cp -r /app/build/. /static/'
+    volumes:
+    - static:/static
+    image: defridamn/kittygram_frontend:latest
+  gateway:
+    depends_on:
+      backend:
+        condition: service_started
+      frontend:
+        condition: service_completed_successfully
+    ports:
+    - 127.0.0.1:8001:80
+    volumes:
+    - static:/static:ro
+    - media:/media:ro
+    image: defridamn/kittygram_gateway:latest
+volumes:
+  pg_data: null
+  static: null
+  media: null
