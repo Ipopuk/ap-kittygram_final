@@ -23,6 +23,11 @@ services:
       sh -c 'python manage.py migrate --noinput &&
       python manage.py collectstatic --noinput &&
       gunicorn --bind 0.0.0.0:8000 kittygram_backend.wsgi'
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client; c=http.client.HTTPConnection('127.0.0.1',8000,timeout=2); c.request('GET','/api/cats/',headers={'Host':'localhost'}); assert c.getresponse().status == 401"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   frontend:
     build: frontend
     command: sh -c 'cp -r /app/build/. /static/'
@@ -32,7 +37,7 @@ services:
     build: nginx
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       frontend:
         condition: service_completed_successfully
     ports:
